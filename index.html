@@ -313,9 +313,12 @@
         const ctx = canvas.getContext('2d');
 
         const GRAVITY = 0.35;
-        const FRICTION = 0.98;
-        const RESTITUTION = 0.6;
+        const AIR_FRICTION = 0.998;
         const GROUND_FRICTION = 0.92;
+        const RESTITUTION = 0.6;
+        const MAX_POWER = 35;
+        const MAX_STRETCH = 200;
+        const POWER_MULTIPLIER = 0.16;
 
         let gameState = 'start';
         let score = 0;
@@ -358,15 +361,19 @@
                 this.vy += GRAVITY;
                 this.x += this.vx;
                 this.y += this.vy;
-                this.vx *= FRICTION;
-                this.vy *= FRICTION;
+                
+                if (this.y + this.radius < groundY - 5) {
+                    this.vx *= AIR_FRICTION;
+                    this.vy *= AIR_FRICTION;
+                }
+                
                 this.rotation += this.vx * 0.05;
 
                 if (this.y + this.radius > groundY) {
                     this.y = groundY - this.radius;
                     this.vy *= -RESTITUTION;
                     this.vx *= GROUND_FRICTION;
-                    if (Math.abs(this.vy) < 1) {
+                    if (Math.abs(this.vy) < 1.5) {
                         this.vy = 0;
                     }
                 }
@@ -497,8 +504,12 @@
                 this.vy += GRAVITY * 0.8;
                 this.x += this.vx;
                 this.y += this.vy;
-                this.vx *= FRICTION;
-                this.vy *= FRICTION;
+                
+                if (this.y + this.height / 2 < groundY - 5) {
+                    this.vx *= AIR_FRICTION;
+                    this.vy *= AIR_FRICTION;
+                }
+                
                 this.rotation += this.angularVelocity;
                 this.angularVelocity *= 0.95;
 
@@ -623,8 +634,12 @@
                 this.vy += GRAVITY * 0.7;
                 this.x += this.vx;
                 this.y += this.vy;
-                this.vx *= FRICTION;
-                this.vy *= FRICTION;
+                
+                if (this.y + this.radius < groundY - 5) {
+                    this.vx *= AIR_FRICTION;
+                    this.vy *= AIR_FRICTION;
+                }
+                
                 this.rotation += this.vx * 0.03;
 
                 if (this.y + this.radius > groundY) {
@@ -1083,7 +1098,7 @@
 
             const dx = slingshot.x - currentBird.x;
             const dy = slingshot.y - 80 - currentBird.y;
-            const power = Math.min(Math.sqrt(dx * dx + dy * dy) * 0.12, 25);
+            const power = Math.min(Math.sqrt(dx * dx + dy * dy) * POWER_MULTIPLIER, MAX_POWER);
             const angle = Math.atan2(dy, dx);
 
             let previewX = currentBird.x;
@@ -1093,31 +1108,34 @@
 
             ctx.save();
             ctx.setLineDash([5, 5]);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(previewX, previewY);
 
-            for (let i = 0; i < 80; i++) {
+            for (let i = 0; i < 150; i++) {
                 vy += GRAVITY;
                 previewX += vx;
                 previewY += vy;
-                vx *= FRICTION;
-                vy *= FRICTION;
+                
+                if (previewY + 22 < groundY - 5) {
+                    vx *= AIR_FRICTION;
+                    vy *= AIR_FRICTION;
+                }
 
                 if (previewY > groundY || previewX < 0 || previewX > canvas.width) break;
 
-                if (i % 3 === 0) {
+                if (i % 2 === 0) {
                     ctx.lineTo(previewX, previewY);
                 }
             }
             ctx.stroke();
             ctx.restore();
 
-            const stretchRatio = Math.min(Math.sqrt(dx * dx + dy * dy) / 100, 1);
+            const stretchRatio = Math.min(Math.sqrt(dx * dx + dy * dy) / (MAX_STRETCH * 0.8), 1);
             const powerColor = `rgb(${Math.floor(255 * stretchRatio)}, ${Math.floor(255 * (1 - stretchRatio))}, 0)`;
             ctx.fillStyle = powerColor;
-            ctx.font = 'bold 18px Comic Sans MS, cursive';
+            ctx.font = 'bold 20px Comic Sans MS, cursive';
             ctx.fillText(`力度: ${Math.floor(stretchRatio * 100)}%`, currentBird.x + 40, currentBird.y - 20);
         }
 
@@ -1433,14 +1451,13 @@
             const pos = getMousePos(e);
             dragEnd = { x: pos.x, y: pos.y };
 
-            const maxStretch = 150;
             let dx = pos.x - slingshot.x;
             let dy = pos.y - (slingshot.y - 80);
             const dist = Math.sqrt(dx * dx + dy * dy);
 
-            if (dist > maxStretch) {
-                dx = (dx / dist) * maxStretch;
-                dy = (dy / dist) * maxStretch;
+            if (dist > MAX_STRETCH) {
+                dx = (dx / dist) * MAX_STRETCH;
+                dy = (dy / dist) * MAX_STRETCH;
             }
 
             currentBird.x = slingshot.x + dx;
@@ -1454,10 +1471,10 @@
 
             const dx = slingshot.x - currentBird.x;
             const dy = slingshot.y - 80 - currentBird.y;
-            const power = Math.min(Math.sqrt(dx * dx + dy * dy) * 0.12, 25);
+            const power = Math.min(Math.sqrt(dx * dx + dy * dy) * POWER_MULTIPLIER, MAX_POWER);
             const angle = Math.atan2(dy, dx);
 
-            if (power > 2) {
+            if (power > 3) {
                 currentBird.vx = Math.cos(angle) * power;
                 currentBird.vy = Math.sin(angle) * power;
                 currentBird.isLaunched = true;
