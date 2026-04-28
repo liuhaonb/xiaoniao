@@ -335,6 +335,8 @@
         let currentBird = null;
 
         let groundY = 580;
+        let gameStartCooldown = 0;
+        const COOLDOWN_FRAMES = 60;
 
         class Bird {
             constructor(x, y) {
@@ -927,34 +929,35 @@
             birdsUsed = 0;
             isDragging = false;
             currentBird = null;
+            gameStartCooldown = COOLDOWN_FRAMES;
 
             const baseX = 800;
 
-            blocks.push(new Block(baseX, groundY - 40, 120, 30, 'stone'));
-            blocks.push(new Block(baseX - 60, groundY - 85, 30, 60, 'wood'));
-            blocks.push(new Block(baseX + 60, groundY - 85, 30, 60, 'wood'));
-            pigs.push(new Pig(baseX, groundY - 120, 'medium'));
+            blocks.push(new Block(baseX, groundY - 15, 120, 30, 'stone'));
+            blocks.push(new Block(baseX - 60, groundY - 60, 30, 60, 'wood'));
+            blocks.push(new Block(baseX + 60, groundY - 60, 30, 60, 'wood'));
+            pigs.push(new Pig(baseX, groundY - 105, 'medium'));
 
             const towerX = baseX + 150;
-            blocks.push(new Block(towerX, groundY - 25, 80, 25, 'stone'));
-            blocks.push(new Block(towerX - 35, groundY - 65, 25, 55, 'brick'));
-            blocks.push(new Block(towerX + 35, groundY - 65, 25, 55, 'brick'));
-            blocks.push(new Block(towerX, groundY - 100, 100, 25, 'stone'));
-            pigs.push(new Pig(towerX, groundY - 145, 'medium'));
+            blocks.push(new Block(towerX, groundY - 12.5, 80, 25, 'stone'));
+            blocks.push(new Block(towerX - 35, groundY - 52.5, 25, 55, 'brick'));
+            blocks.push(new Block(towerX + 35, groundY - 52.5, 25, 55, 'brick'));
+            blocks.push(new Block(towerX, groundY - 92.5, 100, 25, 'stone'));
+            pigs.push(new Pig(towerX, groundY - 133, 'medium'));
             blocks.push(new Block(towerX - 45, groundY - 145, 20, 60, 'wood'));
             blocks.push(new Block(towerX + 45, groundY - 145, 20, 60, 'wood'));
             blocks.push(new Block(towerX, groundY - 185, 110, 20, 'brick'));
 
             const smallX = baseX - 150;
-            blocks.push(new Block(smallX, groundY - 20, 60, 20, 'wood'));
-            pigs.push(new Pig(smallX, groundY - 50, 'small'));
+            blocks.push(new Block(smallX, groundY - 10, 60, 20, 'wood'));
+            pigs.push(new Pig(smallX, groundY - 48, 'small'));
 
             const extraX = baseX + 320;
-            blocks.push(new Block(extraX, groundY - 30, 100, 30, 'brick'));
-            blocks.push(new Block(extraX - 45, groundY - 70, 25, 50, 'wood'));
-            blocks.push(new Block(extraX + 45, groundY - 70, 25, 50, 'wood'));
-            blocks.push(new Block(extraX, groundY - 100, 80, 25, 'stone'));
-            pigs.push(new Pig(extraX, groundY - 140, 'large'));
+            blocks.push(new Block(extraX, groundY - 15, 100, 30, 'brick'));
+            blocks.push(new Block(extraX - 45, groundY - 55, 25, 50, 'wood'));
+            blocks.push(new Block(extraX + 45, groundY - 55, 25, 50, 'wood'));
+            blocks.push(new Block(extraX, groundY - 92.5, 80, 25, 'stone'));
+            pigs.push(new Pig(extraX, groundY - 137, 'large'));
 
             birds.push(new Bird(slingshot.x, slingshot.y - 50));
 
@@ -1187,9 +1190,9 @@
 
         function handleBirdBlockCollision(bird, block) {
             const velocity = bird.getVelocity();
-            if (velocity < 2) return;
+            if (velocity < 4) return;
 
-            const damage = Math.floor(velocity * 5);
+            const damage = Math.floor(velocity * 6);
             block.takeDamage(damage);
             bird.vx *= -RESTITUTION * 0.7;
             bird.vy *= -RESTITUTION * 0.7;
@@ -1207,9 +1210,9 @@
 
         function handleBirdPigCollision(bird, pig) {
             const velocity = bird.getVelocity();
-            if (velocity < 2) return;
+            if (velocity < 4) return;
 
-            const damage = Math.floor(velocity * 8);
+            const damage = Math.floor(velocity * 10);
             pig.takeDamage(damage);
             bird.vx *= -RESTITUTION * 0.6;
             bird.vy *= -RESTITUTION * 0.6;
@@ -1229,7 +1232,7 @@
             const relativeVy = pig.vy - block.vy;
             const velocity = Math.sqrt(relativeVx * relativeVx + relativeVy * relativeVy);
 
-            if (velocity < 1.5) return;
+            if (velocity < 5) return;
 
             const damage = Math.floor(velocity * 3);
             pig.takeDamage(damage);
@@ -1251,7 +1254,7 @@
             const relativeVy = b1.vy - b2.vy;
             const velocity = Math.sqrt(relativeVx * relativeVx + relativeVy * relativeVy);
 
-            if (velocity < 1) return;
+            if (velocity < 6) return;
 
             const overlapX = (b1.width + b2.width) / 2 - Math.abs(b1.x - b2.x);
             const overlapY = (b1.height + b2.height) / 2 - Math.abs(b1.y - b2.y);
@@ -1314,17 +1317,32 @@
             drawBackground();
 
             if (gameState === 'playing') {
-                checkCollisions();
+                if (gameStartCooldown > 0) {
+                    gameStartCooldown--;
+                }
+
+                if (gameStartCooldown === 0) {
+                    checkCollisions();
+                }
 
                 for (const bird of birds) {
                     bird.update();
                 }
 
                 for (const block of blocks) {
+                    if (gameStartCooldown > 0) {
+                        block.vx = 0;
+                        block.vy = 0;
+                        block.angularVelocity = 0;
+                    }
                     block.update();
                 }
 
                 for (const pig of pigs) {
+                    if (gameStartCooldown > 0) {
+                        pig.vx = 0;
+                        pig.vy = 0;
+                    }
                     pig.update();
                 }
 
